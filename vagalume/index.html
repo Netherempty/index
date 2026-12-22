@@ -22,7 +22,8 @@ body{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-c
 header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;font-size:16px;font-variant-numeric:tabular-nums}
 header b{color:var(--luz);font-weight:700}
 header span{white-space:nowrap}
-.icone{font:500 14px var(--fonte);color:var(--texto);background:var(--canteiro);border:0;border-radius:999px;padding:8px 12px;cursor:pointer}
+.icone{font:500 14px var(--fonte);color:var(--texto);background:var(--canteiro);border:0;border-radius:999px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+@media (max-width:420px){header{font-size:14px}.icone{padding:8px 9px;font-size:13px}}
 button:focus-visible{outline:3px solid var(--luz);outline-offset:2px}
 #meio{flex:1;min-height:0;display:flex;flex-direction:column}
 #palco{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center}
@@ -142,10 +143,11 @@ function bip(freq,dur,tipo='sine',vol=.08){
 const RAIO=44;
 let dedo=null,ox=0,oy=0,jx=0,jy=0;
 function desenharPino(x,y){
+  $('repouso').style.visibility='hidden';
   $('base').style.cssText=`display:block;left:${ox}px;top:${oy}px`;
   $('pino').style.cssText=`display:block;left:${x}px;top:${y}px`;
 }
-function soltar(){dedo=null;jx=jy=0;$('base').style.display=$('pino').style.display='none'}
+function soltar(){$('repouso').style.visibility='';dedo=null;jx=jy=0;$('base').style.display=$('pino').style.display='none'}
 addEventListener('pointerdown',e=>{
   if(estado!=='jogando'||dedo!==null||e.target.closest('button'))return;
   dedo=e.pointerId;ox=e.clientX;oy=e.clientY;desenharPino(ox,oy);
