@@ -180,10 +180,17 @@ function desenharPino(x,y){
   $('pino').style.cssText=`display:block;left:${x}px;top:${y}px`;
 }
 /* setinhas: direção pelo lugar do dedo na cruz; dá pra deslizar e fazer diagonal */
+const dedos=new Map(); // um registro por dedo; em direções opostas, vale o último
 function lerSetas(e){
   const r=$('setas').getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
   let x=0,y=0;
   if(Math.hypot(dx,dy)>r.width*.08){const a=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4;x=Math.round(Math.cos(a));y=Math.round(Math.sin(a))}
+  const antes=dedos.get(e.pointerId);
+  if(antes&&antes[0]===x&&antes[1]===y)return;
+  dedos.delete(e.pointerId);dedos.set(e.pointerId,[x,y]);somarSetas();
+}
+function somarSetas(){
+  let x=0,y=0;for(const [a,b] of dedos.values()){x=a||x;y=b||y}
   acender(x,y);const m=Math.hypot(x,y)||1;jx=x/m;jy=y/m;
 }
 function acender(x,y){[y<0,y>0,x<0,x>0].forEach((v,i)=>$('setas').children[i].classList.toggle('on',v))}
@@ -193,22 +200,23 @@ function trocarModo(m){
 }
 $('mAnalogico').onclick=()=>trocarModo('analogico');
 $('mSetas').onclick=()=>trocarModo('setas');
-function soltar(){acender(0,0);$('repouso').style.visibility='';dedo=null;jx=jy=0;$('base').style.display=$('pino').style.display='none'}
+function soltar(){dedos.clear();acender(0,0);$('repouso').style.visibility='';dedo=null;jx=jy=0;$('base').style.display=$('pino').style.display='none'}
 addEventListener('pointerdown',e=>{
-  if(estado!=='jogando'||dedo!==null||e.target.closest('button'))return;
-  if(salvo.modo==='setas'){if(e.target.closest('#polegar')){dedo=e.pointerId;lerSetas(e)}return}
+  if(estado!=='jogando'||e.target.closest('button'))return;
+  if(salvo.modo==='setas'){if(e.target.closest('#polegar'))lerSetas(e);return}
+  if(dedo!==null)return;
   dedo=e.pointerId;ox=e.clientX;oy=e.clientY;desenharPino(ox,oy);
 });
 addEventListener('pointermove',e=>{
+  if(dedos.has(e.pointerId)){lerSetas(e);return}
   if(e.pointerId!==dedo)return;
-  if(salvo.modo==='setas'){lerSetas(e);return}
   let dx=e.clientX-ox,dy=e.clientY-oy,d=Math.hypot(dx,dy);
   if(d>RAIO){ox+=dx/d*(d-RAIO);oy+=dy/d*(d-RAIO);dx*=RAIO/d;dy*=RAIO/d;d=RAIO} // a base segue o dedo
   const forca=d<6?0:Math.min(1,(d-6)/(RAIO-14));
   jx=d?dx/d*forca:0;jy=d?dy/d*forca:0;
   desenharPino(ox+dx,oy+dy);
 });
-for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>{if(e.pointerId===dedo)soltar()});
+for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>{if(dedos.delete(e.pointerId))somarSetas();else if(e.pointerId===dedo)soltar()});
 addEventListener('contextmenu',e=>e.preventDefault());
 const teclas=new Set();
 const MAPA={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};
