@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Vagalume teimoso</title>
+<meta name="claude:search" content="Jogo de desvio difícil para celular, com analógico virtual. Você guia um vaga-lume por um jardim noturno, junta o pólen e leva até a lanterna sem encostar nos espinhos. São oito fases com contador de tombos, no estilo dos jogos de desviar obstáculos.">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Jardim à noite, tema único. Layout: placar, canteiro, área do polegar. */
+:root{
+  color-scheme:dark;
+  --noite:#0c1a1c; --canteiro:#17332f; --canteiro2:#1a3a34; --sebe:#071012;
+  --luz:#ffe66b; --polen:#ff9ec4; --espinho:#ff6247; --musgo:#6fdc9c; --texto:#e8f4ee; --apagado:#8fb0a7;
+  --fonte:'Fredoka',ui-rounded,system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--noite);color:var(--texto);font-family:var(--fonte)}
+body{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#app{height:100%;display:flex;flex-direction:column;max-width:900px;margin:0 auto;
+  padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(10px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;font-size:16px;font-variant-numeric:tabular-nums}
+header b{color:var(--luz);font-weight:700}
+header span{white-space:nowrap}
+.icone{font:500 14px var(--fonte);color:var(--texto);background:var(--canteiro);border:0;border-radius:999px;padding:8px 12px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--luz);outline-offset:2px}
+#meio{flex:1;min-height:0;display:flex;flex-direction:column}
+#palco{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;border-radius:12px}
+#polegar{flex:0 0 clamp(140px,24%,220px);position:relative;display:flex;align-items:center;justify-content:center}
+#repouso{width:108px;height:108px;border-radius:50%;border:2px dashed #3d645b;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;color:var(--apagado);line-height:1.25;padding:10px}
+@media (orientation:landscape) and (max-height:600px){
+  #meio{flex-direction:row}
+  #polegar{order:-1;flex:0 0 34%}
+  header{padding:4px 2px}
+}
+#base,#pino{position:fixed;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%);z-index:3}
+#base{width:120px;height:120px;background:rgba(111,220,156,.12);border:2px solid rgba(111,220,156,.55)}
+#pino{width:54px;height:54px;background:var(--musgo);box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#tela{position:fixed;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:rgba(7,16,18,.82);padding:20px}
+#tela[hidden]{display:none}
+.cartao{max-width:340px;width:100%;text-align:center;display:flex;flex-direction:column;gap:14px}
+h1{font-size:40px;line-height:1.05;color:var(--luz);text-wrap:balance}
+.cartao p{font-size:17px;line-height:1.45;text-wrap:balance}
+.principal{font:700 20px var(--fonte);background:var(--luz);color:#24200a;border:0;border-radius:999px;padding:14px 20px;cursor:pointer}
+.fases{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.fases button{font:700 18px var(--fonte);padding:10px 0;border:0;border-radius:10px;background:var(--canteiro2);color:var(--texto);cursor:pointer}
+.fases button:disabled{opacity:.35;cursor:default}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="icone" id="bFases">Fases</button>
+    <span>Fase <b id="hFase">1/8</b></span>
+    <span>Pólen <b id="hPolen">0/0</b></span>
+    <span>Tombos <b id="hTombos">0</b></span>
+    <button class="icone" id="bSom" aria-pressed="true">Som: sim</button>
+  </header>
+  <div id="meio">
+    <div id="palco"><canvas id="c" aria-label="Canteiro do jogo"></canvas></div>
+    <div id="polegar"><div id="repouso">arraste o dedo aqui</div></div>
+  </div>
+</div>
+<div id="base"></div><div id="pino"></div>
+<div id="tela"><div class="cartao" id="cartao"></div></div>
+
+<script id="fases">
+// Grade de 12 x 16 casas. '#' sebe, '.' canteiro, 'S' início, 'G' lanterna.
+// Espinhos: vai(x1,y1,x2,y2,periodo,fase) vai e volta; gira(cx,cy,raio,periodo,angulo) orbita.
+const vai=(x1,y1,x2,y2,p,f=0)=>({t:'vai',x1,y1,x2,y2,p,f});
+const gira=(cx,cy,r,p,a=0)=>({t:'gira',cx,cy,r,p,a});
+const braco=(cx,cy,n,passo,bracos,p)=>{const l=[gira(cx,cy,0,p)];for(let b=0;b<bracos;b++)for(let i=1;i<=n;i++)l.push(gira(cx,cy,i*passo,p,b/bracos));return l};
+const anel=(cx,cy,r,n,p,furo)=>{const l=[];for(let i=furo;i<n;i++)l.push(gira(cx,cy,r,p,i/n));return l};
+const aberto=['############','#....GG....#','#....GG....#','#..........#','#..........#','#..........#','#..........#','#..........#','#..........#','#..........#','#..........#','#..........#','#..........#','#....SS....#','#....SS....#','############'];
+const FASES=[
+ {nome:'Primeiro voo',mapa:aberto,polen:[],espinhos:[
+  vai(1.5,4.5,10.5,4.5,3.6),vai(10.5,7.5,1.5,7.5,3.6),vai(1.5,10.5,10.5,10.5,3.6)]},
+ {nome:'Vaivém',mapa:aberto,polen:[[1.5,7.5],[10.5,9.5]],espinhos:[
+  vai(1.5,3.5,10.5,3.5,3),vai(10.5,5.5,1.5,5.5,3),vai(1.5,7.5,10.5,7.5,3,.25),vai(10.5,9.5,1.5,9.5,3,.25),vai(1.5,11.5,10.5,11.5,3)]},
+ {nome:'Cata-vento',mapa:aberto,polen:[[2.5,8],[9.5,8]],espinhos:[
+  ...braco(6,8,5,.85,2,5),vai(1.5,3.5,10.5,3.5,3.2)]},
+ {nome:'Corredor de sebes',mapa:[
+  '############','#GG........#','#GG........#','#..........#','#########..#','#..........#','#..........#','#..........#','#..#########','#..........#','#..........#','#..........#','#########..#','#SS........#','#SS........#','############'],
+  polen:[[1.5,6.5],[10.5,10.5]],espinhos:[
+  vai(3.5,1.5,3.5,3.5,1.8),vai(6.5,3.5,6.5,1.5,1.8),
+  vai(3.5,5.5,3.5,7.5,2),vai(5.5,7.5,5.5,5.5,2),vai(7.5,5.5,7.5,7.5,2),
+  vai(4.5,9.5,4.5,11.5,2),vai(6.5,11.5,6.5,9.5,2),vai(8.5,9.5,8.5,11.5,2),
+  vai(4.5,13.5,4.5,14.5,1.4),vai(7.5,14.5,7.5,13.5,1.4)]},
+ {nome:'Ciranda',mapa:aberto,polen:[[6,8],[1.5,3.5],[10.5,12.5]],espinhos:[
+  ...anel(6,8,2.2,12,6,3),...anel(6,8,4,18,-9,4)]},
+ {nome:'Chuva de espinhos',mapa:aberto,polen:[[1.5,5.5],[10.5,5.5]],espinhos:
+  [1,2,3,4,5,6,7,8,9,10].map(i=>vai(i+.5,3.5,i+.5,11.5,3.4,(i%5)*.2))},
+ {nome:'Dois moinhos',mapa:aberto,polen:[[1.5,5],[10.5,11],[10.5,1.5]],espinhos:[
+  ...braco(3.8,5,3,.9,3,5),...braco(8.2,11,3,.9,3,-5),vai(10.5,3.5,1.5,8,3.5),vai(1.5,8,10.5,12.5,3.5,.5)]},
+ {nome:'Noite sem fim',mapa:aberto,polen:[[1.5,1.5],[10.5,8],[1.5,14.5],[10.5,14.5]],espinhos:[
+  ...braco(6,8,4,.9,2,6),vai(1.5,3.5,10.5,3.5,2.4),vai(10.5,4.5,1.5,4.5,2.4),
+  vai(1.5,11.5,10.5,11.5,2.4),vai(10.5,12.5,1.5,12.5,2.4),vai(2.5,5.5,2.5,10.5,2),vai(9.5,10.5,9.5,5.5,2)]}
+];
+const RP=.27, RE=.26, VEL=4.3; // raios e velocidade, em casas
+function posEspinho(e,t){
+  if(e.t==='gira'){const a=(t/e.p+e.a)*Math.PI*2;return [e.cx+Math.cos(a)*e.r,e.cy+Math.sin(a)*e.r]}
+  let u=((t/e.p+e.f)%1+1)%1; u=(1-Math.cos(u*Math.PI*2))/2;
+  return [e.x1+(e.x2-e.x1)*u,e.y1+(e.y2-e.y1)*u];
+}
+const parede=(m,x,y)=>{const r=m[Math.floor(y)];return !r||r[Math.floor(x)]===undefined||r[Math.floor(x)]==='#'};
+const cabe=(m,x,y)=>!(parede(m,x-RP,y-RP)||parede(m,x+RP,y-RP)||parede(m,x-RP,y+RP)||parede(m,x+RP,y+RP));
+const bateu=(f,x,y,t)=>f.espinhos.some(e=>{const [a,b]=posEspinho(e,t);return Math.hypot(a-x,b-y)<RE+RP*.75});
+</script>
+
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('c'),g=cv.getContext('2d');
+const CHAVE='vagalume-teimoso';
+let salvo={fase:0,aberta:0,tombos:0,som:true};
+try{Object.assign(salvo,JSON.parse(localStorage.getItem(CHAVE)||'{}'))}catch(e){}
+const guardar=()=>{try{localStorage.setItem(CHAVE,JSON.stringify(salvo))}catch(e){}};
+let fase,px,py,t=0,pegos,estado='menu',morte=0,faiscas=[],rastro=[],tam=30,anterior=0;
+
+function iniciarFase(n){
+  salvo.fase=n;fase=FASES[n];t=0;guardar();renascer();
+  $('hFase').textContent=(n+1)+'/'+FASES.length;
+}
+function renascer(){
+  let xs=[],ys=[];fase.mapa.forEach((r,y)=>[...r].forEach((c,x)=>{if(c==='S'){xs.push(x+.5);ys.push(y+.5)}}));
+  const media=a=>a.reduce((s,v)=>s+v,0)/a.length;
+  px=media(xs);py=media(ys);t=0;morte=0;rastro=[];pegos=new Set();placar();
+}
+function placar(){$('hPolen').textContent=pegos.size+'/'+fase.polen.length;$('hTombos').textContent=salvo.tombos}
+
+/* som */
+let ac;
+function bip(freq,dur,tipo='sine',vol=.08){
+  if(!salvo.som)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+    const o=ac.createOscillator(),v=ac.createGain();o.type=tipo;o.frequency.value=freq;
+    v.gain.setValueAtTime(vol,ac.currentTime);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);
+    o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}catch(e){}
+}
+
+/* analógico: nasce onde o dedo encosta */
+const RAIO=44;
+let dedo=null,ox=0,oy=0,jx=0,jy=0;
+function desenharPino(x,y){
+  $('base').style.cssText=`display:block;left:${ox}px;top:${oy}px`;
+  $('pino').style.cssText=`display:block;left:${x}px;top:${y}px`;
+}
+function soltar(){dedo=null;jx=jy=0;$('base').style.display=$('pino').style.display='none'}
+addEventListener('pointerdown',e=>{
+  if(estado!=='jogando'||dedo!==null||e.target.closest('button'))return;
+  dedo=e.pointerId;ox=e.clientX;oy=e.clientY;desenharPino(ox,oy);
+});
+addEventListener('pointermove',e=>{
+  if(e.pointerId!==dedo)return;
+  let dx=e.clientX-ox,dy=e.clientY-oy,d=Math.hypot(dx,dy);
+  if(d>RAIO){ox+=dx/d*(d-RAIO);oy+=dy/d*(d-RAIO);dx*=RAIO/d;dy*=RAIO/d;d=RAIO} // a base segue o dedo
+  const forca=d<6?0:Math.min(1,(d-6)/(RAIO-14));
+  jx=d?dx/d*forca:0;jy=d?dy/d*forca:0;
+  desenharPino(ox+dx,oy+dy);
+});
+for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>{if(e.pointerId===dedo)soltar()});
+addEventListener('contextmenu',e=>e.preventDefault());
+const teclas=new Set();
+const MAPA={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(MAPA[k]){teclas.add(k);e.preventDefault()}});
+addEventListener('keyup',e=>teclas.delete(e.key.toLowerCase()));
+addEventListener('blur',()=>{teclas.clear();soltar()});
+
+/* telas */
+function tela(html){estado='menu';soltar();teclas.clear();$('cartao').innerHTML=html;$('tela').hidden=false}
+function jogar(n){if(n!==undefined)iniciarFase(n);$('tela').hidden=true;estado='jogando'}
+function menuInicial(){
+  tela(`<h1>Vagalume teimoso</h1><p>Junte o pólen rosa e chegue até a lanterna. Encostou num espinho, volta pro começo.</p>
+  <button class="principal" data-ir="${salvo.fase}">${salvo.fase?'Continuar da fase '+(salvo.fase+1):'Jogar'}</button>${grade()}`);
+}
+function grade(){return '<div class="fases">'+FASES.map((f,i)=>`<button data-ir="${i}" aria-label="Fase ${i+1}: ${f.nome}" ${i>salvo.aberta?'disabled':''}>${i+1}</button>`).join('')+'</div>'}
+$('cartao').addEventListener('click',e=>{const b=e.target.closest('[data-ir]');if(!b)return;
+  if(b.dataset.zerar)salvo.tombos=0;jogar(+b.dataset.ir);bip(520,.1)});
+$('bFases').onclick=()=>tela(`<h1>Fases</h1>${grade()}<button class="principal" data-ir="${salvo.fase}">Voltar pra fase ${salvo.fase+1}</button>`);
+function rotuloSom(){$('bSom').textContent='Som: '+(salvo.som?'sim':'não');$('bSom').setAttribute('aria-pressed',salvo.som)}
+$('bSom').onclick=()=>{salvo.som=!salvo.som;rotuloSom();guardar()};
+
+function venceu(){
+  [523,659,784,1047].forEach((f,i)=>setTimeout(()=>bip(f,.18,'triangle'),i*90));
+  const n=salvo.fase;
+  if(n<FASES.length-1){
+    salvo.aberta=Math.max(salvo.aberta,n+1);salvo.fase=n+1;guardar();
+    tela(`<h1>Lanterna acesa!</h1><p>Próxima: fase ${n+2}, ${FASES[n+1].nome}.<br>Tombos até aqui: ${salvo.tombos}</p><button class="principal" data-ir="${n+1}">Seguir</button>`);
+  }else{
+    const total=salvo.tombos;salvo.fase=0;guardar();
+    tela(`<h1>Você zerou!</h1><p>As oito fases, com ${total} tombos. Manda print pros amigos.</p><button class="principal" data-ir="0" data-zerar="1">Começar de novo</button>${grade()}`);
+  }
+}
+
+function passo(dt){
+  if(morte>0){morte-=dt;if(morte<=0)renascer();return}
+  t+=dt;
+  let vx=jx,vy=jy;
+  for(const k of teclas){vx+=MAPA[k][0];vy+=MAPA[k][1]}
+  const m=Math.hypot(vx,vy);if(m>1){vx/=m;vy/=m}
+  const nx=px+vx*VEL*dt;if(cabe(fase.mapa,nx,py))px=nx;
+  const ny=py+vy*VEL*dt;if(cabe(fase.mapa,px,ny))py=ny;
+  rastro.push([px,py]);if(rastro.length>14)rastro.shift();
+  fase.polen.forEach(([x,y],i)=>{if(!pegos.has(i)&&Math.hypot(x-px,y-py)<.55){pegos.add(i);bip(880,.12,'triangle');placar()}});
+  if(bateu(fase,px,py,t)){
+    morte=.6;salvo.tombos++;guardar();placar();bip(110,.3,'sawtooth');
+    try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
+    for(let i=0;i<22;i++){const a=Math.random()*6.28,v=1+Math.random()*4;faiscas.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v,v:.6})}
+    return;
+  }
+  if(fase.mapa[Math.floor(py)][Math.floor(px)]==='G'&&pegos.size===fase.polen.length)venceu();
+}
+
+function circulo(x,y,r,cor){g.fillStyle=cor;g.beginPath();g.arc(x*tam,y*tam,r*tam,0,7);g.fill()}
+function desenhar(agora){
+  g.fillStyle='#071012';g.fillRect(0,0,12*tam,16*tam);
+  const pronta=pegos.size===fase.polen.length;
+  fase.mapa.forEach((r,y)=>[...r].forEach((c,x)=>{
+    if(c==='#')return;
+    g.fillStyle=c==='S'?'#2b5a48':c==='G'?(pronta?'#8a7a2c':'#3f4228'):(x+y)%2?'#17332f':'#1a3a34';
+    g.fillRect(x*tam,y*tam,tam+1,tam+1);
+  }));
+  // lanterna no meio da área de chegada
+  let gs=[];fase.mapa.forEach((r,y)=>[...r].forEach((c,x)=>{if(c==='G')gs.push([x+.5,y+.5])}));
+  const lx=gs.reduce((s,p)=>s+p[0],0)/gs.length,ly=gs.reduce((s,p)=>s+p[1],0)/gs.length;
+  g.strokeStyle=pronta?'#ffe66b':'#8fb0a7';g.lineWidth=tam*.09;
+  g.strokeRect((lx-.28)*tam,(ly-.3)*tam,.56*tam,.7*tam);
+  g.beginPath();g.arc(lx*tam,(ly-.3)*tam,.2*tam,Math.PI,0);g.stroke();
+  if(pronta)circulo(lx,ly+.05,.16+Math.sin(agora/180)*.03,'#ffe66b');
+  fase.polen.forEach(([x,y],i)=>{
+    if(pegos.has(i))return;
+    const b=Math.sin(agora/250+i)*.04;
+    for(let k=0;k<5;k++){const a=k*1.2566+agora/900;circulo(x+Math.cos(a)*.17,y+Math.sin(a)*.17+b,.11,'#ff9ec4')}
+    circulo(x,y+b,.1,'#ffe66b');
+  });
+  for(const e of fase.espinhos){
+    const [x,y]=posEspinho(e,t);
+    g.fillStyle='#ff6247';g.beginPath();
+    for(let k=0;k<16;k++){const a=k*Math.PI/8+agora/400,r=(k%2?.21:.34)*tam;g.lineTo(x*tam+Math.cos(a)*r,y*tam+Math.sin(a)*r)}
+    g.fill();circulo(x,y,.1,'#4a120b');
+  }
+  if(morte<=0){
+    rastro.forEach(([x,y],i)=>circulo(x,y,.03+i*.008,`rgba(255,230,107,${i/50})`));
+    circulo(px,py,.55,'rgba(255,230,107,.16)');
+    const asa=Math.sin(agora/35)*.06;
+    circulo(px-.22,py-.16-asa,.15,'rgba(232,244,238,.75)');
+    circulo(px+.22,py-.16-asa,.15,'rgba(232,244,238,.75)');
+    circulo(px,py,RP,'#ffe66b');
+    circulo(px-.09,py-.05,.05,'#24200a');circulo(px+.09,py-.05,.05,'#24200a');
+  }
+  for(const f of faiscas)circulo(f.x,f.y,.09*f.v/.6,'#ffe66b');
+  g.fillStyle='#8fb0a7';g.font=`500 ${tam*.55}px Fredoka, system-ui`;g.textAlign='left';g.textBaseline='middle';
+  g.fillText(fase.nome,tam*.3,15.5*tam);
+}
+
+function ajustar(){
+  const r=$('palco').getBoundingClientRect();
+  const css=Math.max(8,Math.min(r.width/12,r.height/16));
+  const d=Math.min(devicePixelRatio||1,3);
+  cv.style.width=css*12+'px';cv.style.height=css*16+'px';
+  cv.width=Math.round(css*12*d);cv.height=Math.round(css*16*d);
+  tam=cv.width/12;
+}
+new ResizeObserver(ajustar).observe($('palco'));
+
+function quadro(agora){
+  let dt=Math.min(.05,(agora-anterior)/1000||0);anterior=agora;
+  if(estado==='jogando')while(dt>0&&estado==='jogando'){const h=Math.min(dt,1/120);passo(h);dt-=h}
+  faiscas=faiscas.filter(f=>(f.v-=1/60)>0);
+  for(const f of faiscas){f.x+=f.vx/60;f.y+=f.vy/60}
+  desenhar(agora);
+  requestAnimationFrame(quadro);
+}
+function comecar(d){
+  if(d&&d.salvo)Object.assign(salvo,d.salvo);
+  salvo.fase=Math.min(salvo.fase,FASES.length-1);
+  rotuloSom();iniciarFase(salvo.fase);ajustar();menuInicial();requestAnimationFrame(quadro);
+}
+window.claude?.hot?.snapshot(()=>({salvo}));
+window.claude?.hot?.ready?window.claude.hot.ready(comecar):comecar(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
