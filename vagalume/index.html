@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Vagalume teimoso</title>
-<meta name="claude:search" content="Jogo de desvio difícil para celular, com analógico virtual ou setinhas. Você guia um vaga-lume por um jardim noturno, junta o pólen e leva até a lanterna sem encostar nos espinhos. São dez fases com contador de tombos, no estilo dos jogos de desviar obstáculos, com paredes e corredores.">
+<meta name="claude:search" content="Jogo de desvio difícil para celular, com analógico virtual. Você guia um vaga-lume por um jardim noturno, junta o pólen e leva até a lanterna sem encostar nos espinhos. São vinte fases, algumas com sinos que abrem portões, e contador de tombos, no estilo dos jogos de desviar obstáculos, com paredes e corredores.">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
 /* Jardim à noite, tema único. Layout: placar, canteiro, área do polegar. */
@@ -30,22 +30,6 @@ button:focus-visible{outline:3px solid var(--luz);outline-offset:2px}
 canvas{display:block;border-radius:12px}
 #polegar{flex:0 0 clamp(140px,24%,220px);position:relative;display:flex;align-items:center;justify-content:center}
 #repouso{width:108px;height:108px;border-radius:50%;border:2px dashed #3d645b;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;color:var(--apagado);line-height:1.25;padding:10px}
-#modo{position:absolute;left:0;top:10px;display:flex;flex-direction:column;gap:6px}
-#modo button{font:500 13px var(--fonte);color:var(--apagado);background:var(--canteiro);border:0;border-radius:10px;padding:11px 9px;cursor:pointer}
-#modo button[aria-pressed="true"]{background:var(--musgo);color:#0c1a1c}
-#setas{display:none;width:min(168px,100%);max-height:100%;aspect-ratio:1;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:4px}
-#setas i{background:var(--canteiro2);border-radius:12px;display:flex;align-items:center;justify-content:center}
-#setas i.on{background:var(--musgo)}
-#setas i::after{content:"";border:11px solid transparent;border-bottom:16px solid var(--texto);border-top:0}
-#setas i:nth-child(1){grid-area:1/2}
-#setas i:nth-child(2){grid-area:3/2}
-#setas i:nth-child(3){grid-area:2/1}
-#setas i:nth-child(4){grid-area:2/3}
-#setas i:nth-child(2)::after{transform:rotate(180deg)}
-#setas i:nth-child(3)::after{transform:rotate(-90deg)}
-#setas i:nth-child(4)::after{transform:rotate(90deg)}
-.setas #setas{display:grid}
-.setas #repouso{display:none}
 @media (orientation:landscape) and (max-height:600px){
   #meio{flex-direction:row}
   #polegar{order:-1;flex:0 0 34%}
@@ -60,7 +44,7 @@ canvas{display:block;border-radius:12px}
 h1{font-size:40px;line-height:1.05;color:var(--luz);text-wrap:balance}
 .cartao p{font-size:17px;line-height:1.45;text-wrap:balance}
 .principal{font:700 20px var(--fonte);background:var(--luz);color:#24200a;border:0;border-radius:999px;padding:14px 20px;cursor:pointer}
-.fases{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.fases{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .fases button{font:700 18px var(--fonte);padding:10px 0;border:0;border-radius:10px;background:var(--canteiro2);color:var(--texto);cursor:pointer}
 .fases button:disabled{opacity:.35;cursor:default}
 </style>
@@ -69,24 +53,21 @@ h1{font-size:40px;line-height:1.05;color:var(--luz);text-wrap:balance}
 <div id="app">
   <header>
     <button class="icone" id="bFases">Fases</button>
-    <span>Fase <b id="hFase">1/10</b></span>
+    <span>Fase <b id="hFase">1/20</b></span>
     <span>Pólen <b id="hPolen">0/0</b></span>
     <span>Tombos <b id="hTombos">0</b></span>
     <button class="icone" id="bSom" aria-pressed="true">Som: sim</button>
   </header>
   <div id="meio">
     <div id="palco"><canvas id="c" aria-label="Canteiro do jogo"></canvas></div>
-    <div id="polegar"><div id="repouso">arraste o dedo aqui</div>
-      <div id="setas" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <div id="modo" role="group" aria-label="Controle"><button id="mAnalogico">Analógico</button><button id="mSetas">Setinhas</button></div>
-    </div>
+    <div id="polegar"><div id="repouso">arraste o dedo aqui</div></div>
   </div>
 </div>
 <div id="base"></div><div id="pino"></div>
 <div id="tela"><div class="cartao" id="cartao"></div></div>
 
 <script id="fases">
-// Grade de 12 x 16 casas. '#' sebe, '.' canteiro, 'S' início, 'G' lanterna.
+// Grade de 12 x 16 casas. '#' sebe, 'a'/'b' portões (abrem com o sino da mesma letra), '.' canteiro, 'S' início, 'G' lanterna.
 // Espinhos: vai(x1,y1,x2,y2,periodo,fase) vai e volta; gira(cx,cy,raio,periodo,angulo) orbita.
 const vai=(x1,y1,x2,y2,p,f=0)=>({t:'vai',x1,y1,x2,y2,p,f});
 const gira=(cx,cy,r,p,a=0)=>({t:'gira',cx,cy,r,p,a});
@@ -164,7 +145,88 @@ const FASES=[
   polen:[[4.5,7.5],[7.5,7.5],[1.5,4.5],[10.5,4.5]],espinhos:[
   vai(1.5,11.5,10.5,11.5,3),vai(10.5,12.5,1.5,12.5,3),vai(1.5,4.5,10.5,4.5,2.8),vai(10.5,5.5,1.5,5.5,2.8),
   vai(1.5,6,1.5,10.5,2.2),vai(2.5,10.5,2.5,6,2.2),vai(9.5,6,9.5,10.5,2.2),vai(10.5,10.5,10.5,6,2.2),
-  gira(6,8.4,1,2),gira(6,8.4,1,2,.5)]}
+  gira(6,8.4,1,2),gira(6,8.4,1,2,.5)]},
+ {nome:'Primeiro sino',dica:'Novidade: encoste no sino para abrir o portão da mesma cor.',mapa:[
+  '############','#....GG....#','#....GG....#','#####aa#####'
+  ,'#..........#','#..........#','#..........#','####....####'
+  ,'#..........#','#..........#','#..#....#..#','#..######..#'
+  ,'#..........#','#..........#','#....SS....#','############'],
+  polen:[[10.5,4.5],[1.5,8.5]],sinos:[[1.5,4.5,'a']],espinhos:[
+  vai(1.5,12.5,10.5,12.5,3.4),vai(1.5,8.5,10.5,8.5,3.2),vai(10.5,5.5,1.5,5.5,3.2),
+  gira(6,9,1.2,2.4),gira(6,9,1.2,2.4,.5)]},
+ {nome:'Ida e volta',mapa:[
+  '############','#..........#','#..........#','#..######..#'
+  ,'#..#....#..#','#..#....#..#','#..#....#..#','#..##..##..#'
+  ,'#..........#','#..........#','#####..#####','#..........#'
+  ,'#..........#','#..##aa##..#','#SS#..GG#..#','############'],
+  polen:[[1.5,1.5],[10.5,1.5],[10.5,14.5]],sinos:[[6,4.5,'a']],espinhos:[
+  vai(1.5,11.5,10.5,11.5,3.2),vai(1.5,8.5,10.5,8.5,3),vai(10.5,9.5,1.5,9.5,3),
+  vai(4.5,1.5,4.5,2.5,1.2),vai(7.5,2.5,7.5,1.5,1.2),gira(6,5.5,1.2,2.2)]},
+ {nome:'Duas chaves',mapa:[
+  '############','#GG#.......#','#GG#.......#','#..b.......#'
+  ,'####..######','#..........#','#..........#','#..........#'
+  ,'#..........#','#..........#','######a#####','#..........#'
+  ,'#..#....#..#','#..#....#..#','#SS#....#..#','############'],
+  polen:[[1.5,9.5],[10.5,9.5],[6,14.5]],sinos:[[10.5,14.5,'a'],[10.5,1.5,'b']],espinhos:[
+  vai(7.5,1.5,7.5,3.5,1.8),...[0,.5].flatMap(a=>[gira(6,7.5,.9,4,a),gira(6,7.5,1.8,4,a)]),
+  vai(1.5,11.5,10.5,11.5,3.2),vai(4.5,13.5,7.5,13.5,1.9),vai(9.5,12.5,9.5,14.5,1.8)]},
+ {nome:'Encruzilhada',mapa:[
+  '############','####.GG.####','####....####','####aaaa####'
+  ,'####....####','#..........#','#..........#','#....##....#'
+  ,'#....##....#','#..........#','#..........#','####....####'
+  ,'####....####','####....####','####.SS.####','############'],
+  polen:[[1.5,5.5],[10.5,5.5],[10.5,10.5]],sinos:[[1.5,10.5,'a']],espinhos:[
+  gira(6,8,1.9,3),gira(6,8,1.9,3,.5),gira(6,8,2.8,-4),gira(6,8,2.8,-4,.5),
+  vai(1.5,10.5,1.5,5.5,2.2),vai(10.5,5.5,10.5,10.5,2.2),vai(4.5,12.5,7.5,12.5,1.8)]},
+ {nome:'Cofre',mapa:[
+  '############','#....GG....#','#..........#','#.########.#'
+  ,'#.#......#.#','#.#......#.#','#.#..##..#.#','#.#..##..#.#'
+  ,'#.#......a.#','#.#......#.#','#.########.#','#..........#'
+  ,'#..........#','#####..#####','#....SS....#','############'],
+  polen:[[3.5,4.5],[8.5,4.5],[3.5,9.5]],sinos:[[1.5,1.5,'a']],espinhos:[
+  vai(1.5,11.5,10.5,11.5,3),vai(10.5,12.5,1.5,12.5,3),vai(1.5,2.5,10.5,2.5,3),
+  gira(6,7,1.9,3),gira(6,7,1.9,3,.5),vai(3.5,4.5,8.5,4.5,2.2),vai(8.5,9.5,3.5,9.5,2.2)]},
+ {nome:'Castelo',mapa:[
+  '############','#GG#....#..#','#GG#....#..#','#a##....#..#'
+  ,'#....##....#','#....##....#','####.##.####','#....##....#'
+  ,'#....##....#','#.##....##.#','#.##....##.#','#....##....#'
+  ,'#....##....#','##.######.##','#....SS....#','############'],
+  polen:[[1.5,7.5],[10.5,12.5],[6,1.5]],sinos:[[10.5,1.5,'a']],espinhos:[
+  vai(1.5,11.5,4.5,11.5,1.9),vai(10.5,11.5,7.5,11.5,1.9),gira(6,10,1,2.4),gira(6,10,1,2.4,.5),
+  vai(4.5,8.2,1.5,8.2,1.9),vai(7.5,7.5,10.5,7.5,1.9),vai(4.5,2.5,7.5,2.5,1.9),vai(1.5,5.2,4.5,5.2,2),vai(9.5,1.5,9.5,5.5,2)]},
+ {nome:'Dentes',mapa:[
+  '############','#GG........#','#GG........#','####aa######'
+  ,'#..........#','#.#.#..#.#.#','#.#.#..#.#.#','#.#.#..#.#.#'
+  ,'#..........#','#..........#','#.#.#..#.#.#','#.#.#..#.#.#'
+  ,'#.#.#..#.#.#','#..........#','#....SS....#','############'],
+  polen:[[1.5,11.5],[3.5,6.5],[8.5,11.5]],sinos:[[10.5,4.5,'a']],espinhos:[
+  vai(1.5,13.5,10.5,13.5,3.2),vai(1.5,8.5,10.5,8.5,3),vai(10.5,9.5,1.5,9.5,3),vai(10.5,4.5,1.5,4.5,3),
+  vai(5.5,10,5.5,12.5,1.8),vai(6.5,7.5,6.5,5,1.8),vai(3.5,1.5,3.5,2.5,1.2)]},
+ {nome:'Vizinhos',mapa:[
+  '############','#....##..GG#','#....##..GG#','#....##....#'
+  ,'#....##bbbb#','#.##.##....#','#.##.aa....#','#....##....#'
+  ,'#....##.##.#','#....##.##.#','#######....#','#....##....#'
+  ,'#..........#','#....##....#','#SS..##....#','############'],
+  polen:[[1.5,11.5],[1.5,9.5],[10.5,5.5]],sinos:[[10.5,14.5,'a'],[1.5,1.5,'b']],espinhos:[
+  gira(3,3,1.3,2.4),gira(3,3,1.3,2.4,.5),vai(1.5,8.5,4.5,8.5,1.9),vai(4.5,11.5,4.5,14.5,2),
+  vai(7.5,11.5,10.5,11.5,2),vai(10.5,13.5,7.5,13.5,2),vai(7.5,6.5,10.5,6.5,2),vai(7.5,1.5,7.5,3.5,1.6)]},
+ {nome:'Diamante',mapa:[
+  '############','#####GG#####','#####aa#####','####....####'
+  ,'###......###','##........##','#....##....#','#...####...#'
+  ,'#...####...#','#....##....#','##........##','###......###'
+  ,'####....####','#####..#####','#####SS#####','############'],
+  polen:[[10.5,6.5],[10.5,9.5]],sinos:[[1.5,8,'a']],espinhos:[
+  gira(6,8,2.7,3.2),gira(6,8,2.7,3.2,.5),gira(6,8,3.5,-4.2),gira(6,8,3.5,-4.2,.5),
+  ...[0,1,2].map(i=>gira(6,8,4.4,5.5,i/3))]},
+ {nome:'Última lanterna',mapa:[
+  '############','#GG.b......#','#GG.b......#','#####.####.#'
+  ,'#..........#','#..........#','#..######..#','#..#....#..#'
+  ,'#..#....#..#','#..##aa##..#','#..........#','#..........#'
+  ,'#.##.##.##.#','#..........#','#SS........#','############'],
+  polen:[[1.5,4.5],[10.5,14.5],[4.5,7.5]],sinos:[[10.5,1.5,'a'],[7.5,7.5,'b']],espinhos:[
+  vai(1.5,13.5,10.5,13.5,2.9),vai(1.5,10.5,10.5,10.5,2.8),vai(10.5,11.5,1.5,11.5,2.8),
+  vai(1.5,6,1.5,9.5,2),vai(10.5,9.5,10.5,6,2),vai(10.5,4.5,1.5,4.5,2.8),vai(1.5,5.5,10.5,5.5,2.8),
+  vai(7.5,1.5,7.5,2.5,1.2),vai(4.5,8.5,7.5,8.5,1.8)]}
 ];
 const RP=.27, RE=.26, VEL=4.3; // raios e velocidade, em casas
 function posEspinho(e,t){
@@ -172,7 +234,7 @@ function posEspinho(e,t){
   let u=((t/e.p+e.f)%1+1)%1; u=(1-Math.cos(u*Math.PI*2))/2;
   return [e.x1+(e.x2-e.x1)*u,e.y1+(e.y2-e.y1)*u];
 }
-const parede=(m,x,y)=>{const r=m[Math.floor(y)];return !r||r[Math.floor(x)]===undefined||r[Math.floor(x)]==='#'};
+const parede=(m,x,y)=>{const r=m[Math.floor(y)];return !r||r[Math.floor(x)]===undefined||'#ab'.includes(r[Math.floor(x)])};
 const cabe=(m,x,y)=>!(parede(m,x-RP,y-RP)||parede(m,x+RP,y-RP)||parede(m,x-RP,y+RP)||parede(m,x+RP,y+RP));
 // Anda um passo. Se bater na quina de uma passagem, desliza para o centro dela.
 function anda(m,x,y,dx,dy){
@@ -182,6 +244,7 @@ function anda(m,x,y,dx,dy){
   else if(Math.abs(dy)>Math.abs(dx)&&!parede(m,x,y+Math.sign(dy)*.6)){const c=Math.floor(x)+.5-x,n=x+Math.sign(c)*Math.min(Math.abs(c),Math.abs(dy));if(cabe(m,n,y))x=n}
   return [x,y];
 }
+const abrir=(m,letra)=>m.map(l=>l.replaceAll(letra,'.'));
 const bateu=(f,x,y,t)=>f.espinhos.some(e=>{const [a,b]=posEspinho(e,t);return Math.hypot(a-x,b-y)<RE+RP*.75});
 </script>
 
@@ -189,14 +252,14 @@ const bateu=(f,x,y,t)=>f.espinhos.some(e=>{const [a,b]=posEspinho(e,t);return Ma
 const $=id=>document.getElementById(id);
 const cv=$('c'),g=cv.getContext('2d');
 const CHAVE='vagalume-teimoso-3'; // as fases mudaram: progresso novo
-let salvo={fase:0,aberta:0,tombos:0,som:true,modo:'analogico'};
+let salvo={fase:0,aberta:0,tombos:0,som:true};
 try{
   const velho=JSON.parse(localStorage.getItem('vagalume-teimoso-2')||'{}');
-  if(velho.modo)salvo.modo=velho.modo;if('som' in velho)salvo.som=velho.som;
+  if('som' in velho)salvo.som=velho.som;
   Object.assign(salvo,JSON.parse(localStorage.getItem(CHAVE)||'{}'));
 }catch(e){}
 const guardar=()=>{try{localStorage.setItem(CHAVE,JSON.stringify(salvo))}catch(e){}};
-let fase,px,py,t=0,pegos,estado='menu',morte=0,faiscas=[],rastro=[],tam=30,anterior=0;
+let mapa,tocados,fase,px,py,t=0,pegos,estado='menu',morte=0,faiscas=[],rastro=[],tam=30,anterior=0;
 
 function iniciarFase(n){
   salvo.fase=n;fase=FASES[n];t=0;guardar();renascer();
@@ -205,7 +268,7 @@ function iniciarFase(n){
 function renascer(){
   let xs=[],ys=[];fase.mapa.forEach((r,y)=>[...r].forEach((c,x)=>{if(c==='S'){xs.push(x+.5);ys.push(y+.5)}}));
   const media=a=>a.reduce((s,v)=>s+v,0)/a.length;
-  px=media(xs);py=media(ys);t=0;morte=0;rastro=[];pegos=new Set();placar();
+  px=media(xs);py=media(ys);t=0;morte=0;rastro=[];pegos=new Set();tocados=new Set();mapa=fase.mapa;placar();
 }
 function placar(){$('hPolen').textContent=pegos.size+'/'+fase.polen.length;$('hTombos').textContent=salvo.tombos}
 
@@ -227,36 +290,13 @@ function desenharPino(x,y){
   $('base').style.cssText=`display:block;left:${ox}px;top:${oy}px`;
   $('pino').style.cssText=`display:block;left:${x}px;top:${y}px`;
 }
-/* setinhas: direção pelo lugar do dedo na cruz; dá pra deslizar e fazer diagonal */
-const dedos=new Map(); // um registro por dedo; em direções opostas, vale o último
-function lerSetas(e){
-  const r=$('setas').getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
-  let x=0,y=0;
-  if(Math.hypot(dx,dy)>r.width*.08){const a=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*Math.PI/4;x=Math.round(Math.cos(a));y=Math.round(Math.sin(a))}
-  const antes=dedos.get(e.pointerId);
-  if(antes&&antes[0]===x&&antes[1]===y)return;
-  dedos.delete(e.pointerId);dedos.set(e.pointerId,[x,y]);somarSetas();
-}
-function somarSetas(){
-  let x=0,y=0;for(const [a,b] of dedos.values()){x=a||x;y=b||y}
-  acender(x,y);const m=Math.hypot(x,y)||1;jx=x/m;jy=y/m;
-}
-function acender(x,y){[y<0,y>0,x<0,x>0].forEach((v,i)=>$('setas').children[i].classList.toggle('on',v))}
-function trocarModo(m){
-  soltar();salvo.modo=m;guardar();document.body.classList.toggle('setas',m==='setas');
-  $('mAnalogico').setAttribute('aria-pressed',m!=='setas');$('mSetas').setAttribute('aria-pressed',m==='setas');
-}
-$('mAnalogico').onclick=()=>trocarModo('analogico');
-$('mSetas').onclick=()=>trocarModo('setas');
-function soltar(){dedos.clear();acender(0,0);$('repouso').style.visibility='';dedo=null;jx=jy=0;$('base').style.display=$('pino').style.display='none'}
+function soltar(){$('repouso').style.visibility='';dedo=null;jx=jy=0;$('base').style.display=$('pino').style.display='none'}
 addEventListener('pointerdown',e=>{
   if(estado!=='jogando'||e.target.closest('button'))return;
-  if(salvo.modo==='setas'){if(e.target.closest('#polegar'))lerSetas(e);return}
   if(dedo!==null)return;
   dedo=e.pointerId;ox=e.clientX;oy=e.clientY;desenharPino(ox,oy);
 });
 addEventListener('pointermove',e=>{
-  if(dedos.has(e.pointerId)){lerSetas(e);return}
   if(e.pointerId!==dedo)return;
   let dx=e.clientX-ox,dy=e.clientY-oy,d=Math.hypot(dx,dy);
   if(d>RAIO){ox+=dx/d*(d-RAIO);oy+=dy/d*(d-RAIO);dx*=RAIO/d;dy*=RAIO/d;d=RAIO} // a base segue o dedo
@@ -264,7 +304,7 @@ addEventListener('pointermove',e=>{
   jx=d?dx/d*forca:0;jy=d?dy/d*forca:0;
   desenharPino(ox+dx,oy+dy);
 });
-for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>{if(dedos.delete(e.pointerId))somarSetas();else if(e.pointerId===dedo)soltar()});
+for(const ev of ['pointerup','pointercancel'])addEventListener(ev,e=>{if(e.pointerId===dedo)soltar()});
 addEventListener('contextmenu',e=>e.preventDefault());
 const teclas=new Set();
 const MAPA={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};
@@ -291,10 +331,10 @@ function venceu(){
   const n=salvo.fase;
   if(n<FASES.length-1){
     salvo.aberta=Math.max(salvo.aberta,n+1);salvo.fase=n+1;guardar();
-    tela(`<h1>Lanterna acesa!</h1><p>Próxima: fase ${n+2}, ${FASES[n+1].nome}.<br>Tombos até aqui: ${salvo.tombos}</p><button class="principal" data-ir="${n+1}">Seguir</button>`);
+    tela(`<h1>Lanterna acesa!</h1><p>Próxima: fase ${n+2}, ${FASES[n+1].nome}.${FASES[n+1].dica?'<br>'+FASES[n+1].dica:''}<br>Tombos até aqui: ${salvo.tombos}</p><button class="principal" data-ir="${n+1}">Seguir</button>`);
   }else{
     const total=salvo.tombos;salvo.fase=0;guardar();
-    tela(`<h1>Você zerou!</h1><p>As dez fases, com ${total} tombos. Manda print pros amigos.</p><button class="principal" data-ir="0" data-zerar="1">Começar de novo</button>${grade()}`);
+    tela(`<h1>Você zerou!</h1><p>As vinte fases, com ${total} tombos. Manda print pros amigos.</p><button class="principal" data-ir="0" data-zerar="1">Começar de novo</button>${grade()}`);
   }
 }
 
@@ -304,9 +344,10 @@ function passo(dt){
   let vx=jx,vy=jy;
   for(const k of teclas){vx+=MAPA[k][0];vy+=MAPA[k][1]}
   const m=Math.hypot(vx,vy);if(m>1){vx/=m;vy/=m}
-  [px,py]=anda(fase.mapa,px,py,vx*VEL*dt,vy*VEL*dt);
+  [px,py]=anda(mapa,px,py,vx*VEL*dt,vy*VEL*dt);
   rastro.push([px,py]);if(rastro.length>14)rastro.shift();
   fase.polen.forEach(([x,y],i)=>{if(!pegos.has(i)&&Math.hypot(x-px,y-py)<.55){pegos.add(i);bip(880,.12,'triangle');placar()}});
+  (fase.sinos||[]).forEach(([x,y,l],i)=>{if(!tocados.has(i)&&Math.hypot(x-px,y-py)<.6){tocados.add(i);mapa=abrir(mapa,l);bip(660,.35,'triangle');setTimeout(()=>bip(990,.4,'triangle'),110)}});
   if(bateu(fase,px,py,t)){
     morte=.6;salvo.tombos++;guardar();placar();bip(110,.3,'sawtooth');
     try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
@@ -316,6 +357,7 @@ function passo(dt){
   if(fase.mapa[Math.floor(py)][Math.floor(px)]==='G'&&pegos.size===fase.polen.length)venceu();
 }
 
+const COR={a:'#6fb7ff',b:'#c9a0ff'};
 function circulo(x,y,r,cor){g.fillStyle=cor;g.beginPath();g.arc(x*tam,y*tam,r*tam,0,7);g.fill()}
 function desenhar(agora){
   g.fillStyle='#071012';g.fillRect(0,0,12*tam,16*tam);
@@ -324,6 +366,11 @@ function desenhar(agora){
     if(c==='#')return;
     g.fillStyle=c==='S'?'#2b5a48':c==='G'?(pronta?'#8a7a2c':'#3f4228'):(x+y)%2?'#17332f':'#1a3a34';
     g.fillRect(x*tam,y*tam,tam+1,tam+1);
+    if(COR[c]&&mapa[y][x]===c){ // portão fechado
+      g.fillStyle=COR[c];
+      for(let k=0;k<3;k++)g.fillRect((x+.1+k*.32)*tam,y*tam,tam*.16,tam);
+      g.fillRect(x*tam,(y+.42)*tam,tam,tam*.16);
+    }
   }));
   // lanterna no meio da área de chegada
   let gs=[];fase.mapa.forEach((r,y)=>[...r].forEach((c,x)=>{if(c==='G')gs.push([x+.5,y+.5])}));
@@ -337,6 +384,12 @@ function desenhar(agora){
     const b=Math.sin(agora/250+i)*.04;
     for(let k=0;k<5;k++){const a=k*1.2566+agora/900;circulo(x+Math.cos(a)*.17,y+Math.sin(a)*.17+b,.11,'#ff9ec4')}
     circulo(x,y+b,.1,'#ffe66b');
+  });
+  (fase.sinos||[]).forEach(([x,y,l],i)=>{
+    const foi=tocados.has(i),b=foi?0:Math.sin(agora/160)*.12;
+    g.save();g.globalAlpha=foi?.3:1;g.translate(x*tam,(y-.3)*tam);g.rotate(b);g.fillStyle=COR[l];
+    g.beginPath();g.moveTo(-.32*tam,.48*tam);g.quadraticCurveTo(-.2*tam,.35*tam,-.2*tam,.2*tam);g.arc(0,.2*tam,.2*tam,Math.PI,0);g.quadraticCurveTo(.2*tam,.35*tam,.32*tam,.48*tam);g.fill();
+    g.beginPath();g.arc(0,.55*tam,.09*tam,0,7);g.fill();g.restore();
   });
   for(const e of fase.espinhos){
     const [x,y]=posEspinho(e,t);
@@ -378,8 +431,9 @@ function quadro(agora){
 }
 function comecar(d){
   if(d&&d.salvo&&d.v===3)Object.assign(salvo,d.salvo);
+  if(salvo.aberta===9&&salvo.fase===0)salvo.aberta=10; // já tinha zerado as dez primeiras
   salvo.fase=Math.min(salvo.fase,FASES.length-1);
-  trocarModo(salvo.modo);rotuloSom();iniciarFase(salvo.fase);ajustar();menuInicial();requestAnimationFrame(quadro);
+  rotuloSom();iniciarFase(salvo.fase);ajustar();menuInicial();requestAnimationFrame(quadro);
 }
 window.claude?.hot?.snapshot(()=>({salvo,v:3}));
 window.claude?.hot?.ready?window.claude.hot.ready(comecar):comecar(window.claude?.hot?.data??{});
